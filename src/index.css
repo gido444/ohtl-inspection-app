@@ -1,0 +1,789 @@
+/* Premium Dark-Mode Glassmorphism Design System for OHTL Inspection Mobile Web App */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap');
+
+:root {
+  --bg-base: #080c14;
+  --bg-surface: rgba(15, 22, 38, 0.7);
+  --bg-surface-elevated: rgba(22, 32, 54, 0.85);
+  --border-color: rgba(255, 255, 255, 0.08);
+  --border-glow: rgba(0, 242, 254, 0.15);
+  
+  /* Brand Palettes */
+  --primary: #00f2fe; /* Cyber Teal */
+  --primary-glow: rgba(0, 242, 254, 0.4);
+  --secondary: #4facfe; /* Electric Blue */
+  --accent: #f53b57; /* Warning Red */
+  --warning: #ffb142; /* Alert Amber */
+  --success: #05c46b; /* Normal Green */
+  
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  
+  --font-family: 'Outfit', sans-serif;
+  --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-family);
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  overflow-x: hidden;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  background-image: 
+    radial-gradient(at 0% 0%, rgba(79, 172, 254, 0.08) 0px, transparent 50%),
+    radial-gradient(at 100% 100%, rgba(0, 242, 254, 0.06) 0px, transparent 50%);
+  background-attachment: fixed;
+}
+
+/* Base Layout */
+.app-container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  max-width: 480px; /* Mobile Viewport constraint for layout fidelity */
+  margin: 0 auto;
+  background: var(--bg-base);
+  border-left: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
+  box-shadow: 0 0 50px rgba(0, 0, 0, 0.6);
+  position: relative;
+  overflow: hidden;
+}
+
+/* Header */
+.app-header {
+  padding: 16px 20px;
+  background: rgba(11, 17, 30, 0.85);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 100;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-logo {
+  color: var(--primary);
+  filter: drop-shadow(0 0 6px var(--primary-glow));
+}
+
+.brand h1 {
+  font-size: 20px;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: -0.5px;
+}
+
+.brand-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.sync-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: rgba(5, 196, 107, 0.15);
+  border: 1px solid rgba(5, 196, 107, 0.3);
+  border-radius: 20px;
+  font-size: 11px;
+  color: var(--success);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+/* Main Content Area */
+.app-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  padding-bottom: 90px; /* space for navbar */
+}
+
+/* Bottom Navigation */
+.app-navbar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 72px;
+  background: rgba(11, 17, 30, 0.9);
+  backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  z-index: 100;
+  padding: 0 10px;
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: var(--font-family);
+  font-size: 11px;
+  font-weight: 500;
+  width: 20%;
+  transition: var(--transition-smooth);
+  position: relative;
+}
+
+.nav-item.active {
+  color: var(--primary);
+}
+
+.nav-icon-wrapper {
+  padding: 6px;
+  border-radius: 12px;
+  transition: var(--transition-smooth);
+}
+
+.nav-item.active .nav-icon-wrapper {
+  background: rgba(0, 242, 254, 0.1);
+  box-shadow: inset 0 0 10px rgba(0, 242, 254, 0.05);
+}
+
+.nav-item svg {
+  width: 22px;
+  height: 22px;
+  transition: var(--transition-smooth);
+}
+
+.nav-item.active svg {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 0 4px var(--primary-glow));
+}
+
+/* Glassmorphism Cards */
+.card {
+  background: var(--bg-surface);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
+  transition: var(--transition-smooth);
+}
+
+.card:hover {
+  border-color: rgba(0, 242, 254, 0.25);
+  box-shadow: 0 4px 30px rgba(0, 242, 254, 0.05);
+}
+
+.card-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-primary);
+}
+
+.card-title svg {
+  color: var(--primary);
+}
+
+/* Dashboard Elements */
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stat-box {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 14px;
+  text-align: center;
+}
+
+.stat-val {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--primary);
+  margin-bottom: 2px;
+  letter-spacing: -0.5px;
+}
+
+.stat-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Progress bar / health status */
+.health-meter {
+  margin-top: 10px;
+}
+.meter-track {
+  height: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 3px;
+  overflow: hidden;
+  margin: 6px 0;
+}
+.meter-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--secondary), var(--primary));
+  border-radius: 3px;
+  transition: width 1s ease-in-out;
+}
+
+/* Fault Locator Tool UI */
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+}
+
+.form-select, .form-input {
+  width: 100%;
+  padding: 12px 16px;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  color: var(--text-primary);
+  font-family: var(--font-family);
+  font-size: 14px;
+  transition: var(--transition-smooth);
+}
+
+.form-select:focus, .form-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 8px rgba(0, 242, 254, 0.2);
+}
+
+.btn-primary {
+  width: 100%;
+  padding: 14px;
+  background: linear-gradient(135deg, var(--secondary), var(--primary));
+  border: none;
+  border-radius: 12px;
+  color: #04080f;
+  font-family: var(--font-family);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 15px var(--primary-glow);
+}
+
+.btn-primary:active {
+  transform: translateY(1px);
+}
+
+/* Results panel */
+.result-box {
+  background: rgba(0, 242, 254, 0.05);
+  border: 1px solid rgba(0, 242, 254, 0.2);
+  border-radius: 12px;
+  padding: 14px;
+  margin-top: 14px;
+  animation: fadeIn 0.4s ease-out;
+}
+
+.result-header {
+  font-weight: 700;
+  color: var(--primary);
+  font-size: 15px;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.result-body {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+/* Geofence Simulator Driving HUD */
+.hud-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.speedometer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+  background: radial-gradient(circle, rgba(0,242,254,0.08) 0%, transparent 70%);
+  position: relative;
+}
+
+.speed-dial {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  border: 4px solid var(--border-color);
+  border-top-color: var(--primary);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  box-shadow: 0 0 20px rgba(0, 242, 254, 0.1);
+  transition: var(--transition-smooth);
+}
+
+.speed-num {
+  font-size: 36px;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1;
+}
+
+.speed-unit {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.bubble-indicator {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: rgba(255,255,255,0.02);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.bubble-size {
+  font-weight: 700;
+  color: var(--warning);
+}
+
+/* Drag & Drop Excel Uploader styling */
+.upload-zone {
+  border: 2px dashed rgba(0, 242, 254, 0.3);
+  background: rgba(0, 242, 254, 0.02);
+  border-radius: 16px;
+  padding: 30px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.upload-zone:hover {
+  border-color: var(--primary);
+  background: rgba(0, 242, 254, 0.05);
+}
+
+.upload-icon {
+  color: var(--primary);
+  animation: pulse 2s infinite;
+}
+
+.upload-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.upload-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* GIS Map integration styling */
+.leaflet-container {
+  height: 250px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: #0d121f !important;
+  margin-bottom: 12px;
+  z-index: 10;
+}
+
+.map-card {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  height: 300px;
+}
+
+.map-card-header {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 1000;
+  pointer-events: none;
+}
+
+.map-control-overlay {
+  pointer-events: auto;
+  background: rgba(11, 17, 30, 0.85);
+  backdrop-filter: blur(12px);
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  font-size: 12px;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Asset CRUD Data Tables */
+.crud-controls {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.tab-selector {
+  display: flex;
+  background: rgba(0,0,0,0.2);
+  padding: 4px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+.sub-tab-btn {
+  flex: 1;
+  padding: 6px;
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-family: var(--font-family);
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+}
+
+.sub-tab-btn.active {
+  background: var(--bg-surface-elevated);
+  color: var(--primary);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+}
+
+.table-wrapper {
+  overflow-x: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: rgba(255,255,255,0.01);
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: left;
+}
+
+th {
+  background: rgba(15, 22, 38, 0.9);
+  padding: 10px 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-color);
+  position: sticky;
+  top: 0;
+}
+
+td {
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+  color: var(--text-primary);
+}
+
+tr:hover {
+  background: rgba(255,255,255,0.02);
+}
+
+.btn-icon {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 4px;
+  transition: var(--transition-smooth);
+}
+
+.btn-icon:hover {
+  color: var(--primary);
+  background: rgba(0, 242, 254, 0.1);
+}
+
+.btn-icon.danger:hover {
+  color: var(--accent);
+  background: rgba(245, 59, 87, 0.1);
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pulse {
+  0% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.05); opacity: 0.8; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(0,0,0,0.1);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--primary);
+}
+
+/* Expanded Full-screen Map */
+.expanded-map-card {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 9999 !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  background: var(--bg-base) !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.expanded-map-card .leaflet-container {
+  height: calc(100% - 60px) !important;
+  flex: 1 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  margin: 0 !important;
+}
+
+.inspection-map-card {
+  height: 250px;
+}
+
+/* App Main Wrapper stacks header and content vertically */
+.app-main-wrapper {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Responsive Desktop Layout styles */
+@media (min-width: 769px) {
+  .app-container {
+    flex-direction: row;
+    max-width: 100%;
+    width: 100%;
+    border: none;
+    box-shadow: none;
+    height: 100vh;
+  }
+
+  .app-main-wrapper {
+    height: 100vh;
+  }
+
+  /* Sidebar styling instead of bottom navbar */
+  .app-navbar {
+    position: static;
+    width: 260px;
+    height: 100vh;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    padding: 30px 16px;
+    gap: 8px;
+    border-top: none;
+    border-right: 1px solid var(--border-color);
+    background: rgba(11, 17, 30, 0.95);
+    box-sizing: border-box;
+  }
+
+  .nav-item {
+    width: 100%;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .nav-item.active {
+    background: rgba(0, 242, 254, 0.08);
+    box-shadow: inset 0 0 10px rgba(0, 242, 254, 0.03);
+  }
+
+  .nav-item.active .nav-icon-wrapper {
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .nav-item.active svg {
+    transform: none;
+  }
+
+  .app-content {
+    padding: 24px;
+    padding-bottom: 24px; /* remove bottom padding for mobile navbar */
+  }
+
+  /* Layout grids for specific tabs on desktop */
+  .tab-pane {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  /* Dashboard Grid Layout */
+  .dashboard-layout {
+    display: grid;
+    grid-template-columns: 1fr 1.5fr;
+    gap: 20px;
+    align-items: start;
+  }
+
+  .dashboard-layout .card {
+    margin-bottom: 0;
+  }
+
+  .dashboard-layout .expanded-map-card {
+    grid-column: span 2;
+  }
+
+  /* Fault Locator Grid Layout */
+  .fault-locator-layout {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 20px;
+    align-items: start;
+  }
+
+  .fault-locator-layout .card {
+    margin-bottom: 0;
+  }
+
+  /* Inspection HUD Grid Layout */
+  .inspection-hud-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .inspection-grid-layout {
+    display: grid;
+    grid-template-columns: 1.6fr 1.4fr;
+    gap: 20px;
+    align-items: start;
+  }
+
+  .inspection-map-card {
+    height: 480px !important;
+    margin-bottom: 0 !important;
+  }
+
+  .inspection-controls-card {
+    margin-bottom: 0 !important;
+    height: 100%;
+  }
+
+  .speedometer {
+    padding: 10px 0;
+  }
+
+  /* Hotspots Grid Layout */
+  .hotspots-layout {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+
+  .hotspots-layout .card {
+    margin-bottom: 0;
+  }
+
+  /* Database registry layout expansion */
+  .database-layout {
+    max-width: 100%;
+  }
+}
+
+/* Visual Driver HUD Animations & Styling */
+@keyframes pulse {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(0, 242, 254, 0.4); }
+  70% { transform: scale(1.1); box-shadow: 0 0 0 10px rgba(0, 242, 254, 0); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(0, 242, 254, 0); }
+}
+
+.tower-glow-dot.active {
+  animation: pulse 1.5s infinite;
+}
+
+
