@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import * as XLSX from 'xlsx';
 import { 
-  ShieldAlert, Activity, Map, Settings, Database, Upload, Plus, 
-  Trash2, Edit3, Volume2, VolumeX, Navigation, RefreshCw, Play, 
-  Pause, Zap, Thermometer, Check, MapPin, Download, Save, Undo, Maximize2, Minimize2
+  ShieldAlert, Activity, Map, Database, Upload, Plus, 
+  Trash2, Edit3, Volume2, VolumeX, Navigation, 
+  Zap, Check, MapPin, Download, Save, Undo, Maximize2, Minimize2
 } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, Circle, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
@@ -11,6 +11,8 @@ import 'leaflet/dist/leaflet.css';
 
 import { SUBSTATIONS, CABLES, INITIAL_TOWERS, INITIAL_SPANS, INITIAL_FAULT_LOGS, APP_SEQUENCES } from './utils/mockData';
 import { locateFault } from './utils/faultEngine';
+import { initializeApp, getApp, getApps } from 'firebase/app';
+import { getFirestore, doc, setDoc, getDoc } from 'firebase/firestore';
 
 // Leaflet default icon fix
 delete L.Icon.Default.prototype._getIconUrl;
@@ -223,6 +225,7 @@ const getDistance = (lat1, lon1, lat2, lon2) => {
 };
 
 // Bearing calculation helper
+/* eslint-disable-next-line no-unused-vars */
 const calculateBearing = (lat1, lon1, lat2, lon2) => {
   const dLon = (lon2 - lon1) * Math.PI / 180;
   const lat1Rad = lat1 * Math.PI / 180;
@@ -235,16 +238,51 @@ const calculateBearing = (lat1, lon1, lat2, lon2) => {
 };
 
 export default function App() {
+  // LocalStorage helper
+  const loadStored = (key, fallback) => {
+    const item = localStorage.getItem(key);
+    if (item) {
+      try {
+        return JSON.parse(item);
+      } catch (e) {
+        console.error("Failed to parse storage item: " + key, e);
+      }
+    }
+    return fallback;
+  };
+
   // App States
   const [activeTab, setActiveTab] = useState('dashboard');
-  const [towers, setTowers] = useState(INITIAL_TOWERS);
-  const [spans, setSpans] = useState(INITIAL_SPANS);
-  const [cables, setCables] = useState(CABLES);
-  const [faultLogs, setFaultLogs] = useState(INITIAL_FAULT_LOGS);
-  const [appSequences, setAppSequences] = useState(APP_SEQUENCES);
+  const [towers, setTowers] = useState(() => loadStored('ohtl_towers', INITIAL_TOWERS));
+  const [spans, setSpans] = useState(() => loadStored('ohtl_spans', INITIAL_SPANS));
+  const [cables, setCables] = useState(() => loadStored('ohtl_cables', CABLES));
+  const [faultLogs, setFaultLogs] = useState(() => loadStored('ohtl_fault_logs', INITIAL_FAULT_LOGS));
+  const [appSequences, setAppSequences] = useState(() => loadStored('ohtl_app_sequences', APP_SEQUENCES));
   const [isMapExpanded, setIsMapExpanded] = useState(false);
-  const [mapView, setMapView] = useState('dark');
-  const [themeMode, setThemeMode] = useState('system'); // 'light', 'dark', 'system'
+  const [mapView, setMapView] = useState(() => localStorage.getItem('ohtl_map_view') || 'dark');
+  const [themeMode, setThemeMode] = useState(() => localStorage.getItem('ohtl_theme_mode') || 'system');
+
+  // Firebase Configuration & Status States
+  const [fbConfig, setFbConfig] = useState(() => {
+    const saved = localStorage.getItem('ohtl_fb_config');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    return null;
+  });
+  const [fbStatus, setFbStatus] = useState('disconnected'); // 'disconnected', 'connecting', 'connected', 'error'
+  const [fbError, setFbError] = useState(null);
+
+  const [fbApiKey, setFbApiKey] = useState(() => fbConfig?.apiKey || '');
+  const [fbAuthDomain, setFbAuthDomain] = useState(() => fbConfig?.authDomain || '');
+  const [fbProjectId, setFbProjectId] = useState(() => fbConfig?.projectId || '');
+  const [fbStorageBucket, setFbStorageBucket] = useState(() => fbConfig?.storageBucket || '');
+  const [fbMessagingSenderId, setFbMessagingSenderId] = useState(() => fbConfig?.messagingSenderId || '');
+  const [fbAppId, setFbAppId] = useState(() => fbConfig?.appId || '');
 
   // Sync / Offline State
   const [isSynced, setIsSynced] = useState(true);
@@ -257,18 +295,18 @@ export default function App() {
 
   // Geofence Driving Simulator states
   const [simSpeed, setSimSpeed] = useState(40); // km/h
-  const [simIsDriving, setSimIsDriving] = useState(false);
-  const [simIndex, setSimIndex] = useState(0);
-  const [simLine, setSimLine] = useState('Line 1');
-  const [simBearing, setSimBearing] = useState(45);
+  const [simIsDriving, setSimIsDriving] = useState(false); // eslint-disable-line no-unused-vars
+  const [simIndex, setSimIndex] = useState(0); // eslint-disable-line no-unused-vars
+  const [simLine, setSimLine] = useState('Line 1'); // eslint-disable-line no-unused-vars
+  const [simBearing, setSimBearing] = useState(45); // eslint-disable-line no-unused-vars
   const [speechEnabled, setSpeechEnabled] = useState(false);
-  const [simNotifications, setSimNotifications] = useState([]);
+  const [simNotifications, setSimNotifications] = useState([]); // eslint-disable-line no-unused-vars
   
   // Real-Time GPS and Mock GPS state
   const [gpsMode, setGpsMode] = useState('mock'); // 'real', 'mock'
   const [gpsPosition, setGpsPosition] = useState(null); // { lat, lng }
   const [gpsSpeed, setGpsSpeed] = useState(0); // km/h
-  const [gpsHeading, setGpsHeading] = useState(null);
+  const [gpsHeading, setGpsHeading] = useState(null); // eslint-disable-line no-unused-vars
   const [gpsError, setGpsError] = useState(null);
   const [mockGpsPosition, setMockGpsPosition] = useState(null); // { lat, lng }
   const [prevGpsPositions, setPrevGpsPositions] = useState([]);
@@ -309,6 +347,235 @@ export default function App() {
       applyTheme(themeMode);
     }
   }, [themeMode]);
+
+  const isMounted = useRef(false);
+  const firestoreRef = useRef(null);
+
+  // Mark mounted after initial render
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+
+  // LocalStorage Persistence Effects
+  useEffect(() => {
+    if (isMounted.current) {
+      localStorage.setItem('ohtl_towers', JSON.stringify(towers));
+      setIsSynced(false);
+    }
+  }, [towers]);
+
+  useEffect(() => {
+    if (isMounted.current) {
+      localStorage.setItem('ohtl_spans', JSON.stringify(spans));
+      setIsSynced(false);
+    }
+  }, [spans]);
+
+  useEffect(() => {
+    if (isMounted.current) {
+      localStorage.setItem('ohtl_cables', JSON.stringify(cables));
+      setIsSynced(false);
+    }
+  }, [cables]);
+
+  useEffect(() => {
+    if (isMounted.current) {
+      localStorage.setItem('ohtl_fault_logs', JSON.stringify(faultLogs));
+      setIsSynced(false);
+    }
+  }, [faultLogs]);
+
+  useEffect(() => {
+    if (isMounted.current) {
+      localStorage.setItem('ohtl_app_sequences', JSON.stringify(appSequences));
+      setIsSynced(false);
+    }
+  }, [appSequences]);
+
+  useEffect(() => {
+    localStorage.setItem('ohtl_theme_mode', themeMode);
+  }, [themeMode]);
+
+  useEffect(() => {
+    localStorage.setItem('ohtl_map_view', mapView);
+  }, [mapView]);
+
+  // Firebase Setup & Cloud Synchronization Effects
+  useEffect(() => {
+    if (!fbConfig) {
+      setTimeout(() => {
+        setFbStatus('disconnected');
+      }, 0);
+      firestoreRef.current = null;
+      return;
+    }
+
+    setTimeout(() => {
+      setFbStatus('connecting');
+      setFbError(null);
+    }, 0);
+
+    try {
+      let app;
+      if (getApps().length === 0) {
+        app = initializeApp(fbConfig);
+      } else {
+        app = getApp();
+      }
+      const db = getFirestore(app);
+      firestoreRef.current = db;
+      setTimeout(() => {
+        setFbStatus('connected');
+      }, 0);
+
+      // Auto-load data from cloud on successful connection
+      const loadFromCloudOnConnect = async () => {
+        try {
+          const docRef = doc(db, "ohtl_network", "active_registry");
+          const docSnap = await getDoc(docRef);
+          if (docSnap.exists()) {
+            const cloudData = docSnap.data();
+            
+            isMounted.current = false;
+            if (cloudData.towers) setTowers(cloudData.towers);
+            if (cloudData.spans) setSpans(cloudData.spans);
+            if (cloudData.cables) setCables(cloudData.cables);
+            if (cloudData.faultLogs) setFaultLogs(cloudData.faultLogs);
+            if (cloudData.appSequences) setAppSequences(cloudData.appSequences);
+            
+            setTimeout(() => {
+              isMounted.current = true;
+              setIsSynced(true);
+            }, 150);
+          } else {
+            console.log("No cloud database document found, ready for upload.");
+            setIsSynced(false);
+          }
+        } catch (err) {
+          console.error("Failed to load from Firestore on connect:", err);
+          setFbStatus('error');
+          setFbError("Firestore Read Failed: " + (err.message || String(err)));
+        }
+      };
+
+      loadFromCloudOnConnect();
+    } catch (err) {
+      console.error("Firebase connection error:", err);
+      setTimeout(() => {
+        setFbStatus('error');
+        setFbError(err.message || String(err));
+      }, 0);
+      firestoreRef.current = null;
+    }
+  }, [fbConfig]);
+
+  // Cloud backup/sync actions
+  const uploadToCloud = async () => {
+    if (fbStatus !== 'connected' || !firestoreRef.current) {
+      alert("Firebase is not connected. Please verify your credentials in the 'Cloud Sync' tab.");
+      return;
+    }
+
+    try {
+      const db = firestoreRef.current;
+      const docRef = doc(db, "ohtl_network", "active_registry");
+      
+      await setDoc(docRef, {
+        towers,
+        spans,
+        cables,
+        faultLogs,
+        appSequences,
+        updatedAt: new Date().toISOString()
+      });
+
+      alert("Data successfully uploaded and synchronized with Firebase Firestore cloud database!");
+      setIsSynced(true);
+    } catch (err) {
+      console.error("Error uploading to Firebase:", err);
+      alert("Failed to upload: " + (err.message || String(err)));
+      setIsSynced(false);
+    }
+  };
+
+  const downloadFromCloud = async () => {
+    if (fbStatus !== 'connected' || !firestoreRef.current) {
+      alert("Firebase is not connected. Please check your credentials in the 'Cloud Sync' tab.");
+      return;
+    }
+
+    if (!window.confirm("This will overwrite all local changes with the data stored on the cloud. Proceed?")) {
+      return;
+    }
+
+    try {
+      const db = firestoreRef.current;
+      const docRef = doc(db, "ohtl_network", "active_registry");
+      const docSnap = await getDoc(docRef);
+
+      if (docSnap.exists()) {
+        const cloudData = docSnap.data();
+        
+        isMounted.current = false;
+        if (cloudData.towers) setTowers(cloudData.towers);
+        if (cloudData.spans) setSpans(cloudData.spans);
+        if (cloudData.cables) setCables(cloudData.cables);
+        if (cloudData.faultLogs) setFaultLogs(cloudData.faultLogs);
+        if (cloudData.appSequences) setAppSequences(cloudData.appSequences);
+        
+        setTimeout(() => {
+          isMounted.current = true;
+          setIsSynced(true);
+          alert("Successfully downloaded and applied network database registry from Firestore!");
+        }, 150);
+      } else {
+        alert("No active network registry found on the cloud. You can upload your current local data using the Sync button.");
+      }
+    } catch (err) {
+      console.error("Error downloading from Firebase:", err);
+      alert("Failed to download: " + (err.message || String(err)));
+    }
+  };
+
+  const handleSaveFbConfig = () => {
+    if (!fbApiKey || !fbAuthDomain || !fbProjectId || !fbAppId) {
+      alert("Please fill in at least API Key, Auth Domain, Project ID, and App ID.");
+      return;
+    }
+
+    const config = {
+      apiKey: fbApiKey,
+      authDomain: fbAuthDomain,
+      projectId: fbProjectId,
+      storageBucket: fbStorageBucket,
+      messagingSenderId: fbMessagingSenderId,
+      appId: fbAppId
+    };
+
+    localStorage.setItem('ohtl_fb_config', JSON.stringify(config));
+    setFbConfig(config);
+    alert("Firebase cloud configurations saved! Attempting connection...");
+  };
+
+  const handleClearFbConfig = () => {
+    if (window.confirm("Are you sure you want to disconnect from Firebase cloud sync and clear credentials? Your local data will remain intact.")) {
+      localStorage.removeItem('ohtl_fb_config');
+      setFbConfig(null);
+      setFbApiKey('');
+      setFbAuthDomain('');
+      setFbProjectId('');
+      setFbStorageBucket('');
+      setFbMessagingSenderId('');
+      setFbAppId('');
+      setFbStatus('disconnected');
+      setFbError(null);
+      firestoreRef.current = null;
+      setIsSynced(true);
+    }
+  };
 
   const getTileUrl = () => {
     if (mapView === 'satellite') {
@@ -449,8 +716,8 @@ export default function App() {
       }
     }
 
-    let pastNode = null;
-    let nextNode = null;
+    let pastNode;
+    let nextNode;
 
     if (direction === 'Forward') {
       pastNode = A;
@@ -517,13 +784,17 @@ export default function App() {
           { enableHighAccuracy: true, maximumAge: 1000, timeout: 5000 }
         );
       } else {
-        setGpsError("Geolocation is not supported by this browser.");
+        setTimeout(() => {
+          setGpsError("Geolocation is not supported by this browser.");
+        }, 0);
       }
     } else {
-      setGpsPosition(null);
-      setGpsSpeed(0);
-      setGpsHeading(null);
-      setGpsError(null);
+      setTimeout(() => {
+        setGpsPosition(null);
+        setGpsSpeed(0);
+        setGpsHeading(null);
+        setGpsError(null);
+      }, 0);
     }
 
     return () => {
@@ -586,7 +857,7 @@ export default function App() {
   }, []);
 
   // Helper function for Text to Speech vocalization with natural voice selection
-  const speakNotification = (text) => {
+  function speakNotification(text) {
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel(); // kill existing speeches
       const utterance = new SpeechSynthesisUtterance(text);
@@ -619,7 +890,7 @@ export default function App() {
       utterance.pitch = 1.0;
       window.speechSynthesis.speak(utterance);
     }
-  };
+  }
 
 
 
@@ -794,7 +1065,7 @@ export default function App() {
             if (spanName && spanName !== "_" && spanLength > 0) {
               const isCable = tType.includes("UG") || tType.includes("Cable") || spanName.includes("GTPP") || spanName.includes("APC") || spanName.includes("APRCO");
               
-              let fromNode = tNum, toNode = "";
+              let fromNode, toNode;
               const match = spanName.match(/D\((.*?)-(.*?)\)/);
               if (match) {
                 fromNode = match[1].trim();
@@ -1054,10 +1325,14 @@ export default function App() {
     setIsSynced(false);
   };
 
-  // Sync back to cloud simulator
+  // Sync back to cloud (Firebase Firestore if connected, fallback to local storage warning)
   const handleCloudSync = () => {
-    setIsSynced(true);
-    alert("Local-first SQL cache synchronized successfully with central MidElec backend server.");
+    if (fbStatus === 'connected') {
+      uploadToCloud();
+    } else {
+      setIsSynced(true);
+      alert("Local registry cached. Configure your Firebase Cloud in the 'Cloud Sync' tab to store it in the cloud.");
+    }
   };
 
   // Reset database back to default templates
@@ -2081,9 +2356,11 @@ export default function App() {
               <button className={`sub-tab-btn ${dbSubTab === 'spans' ? 'active' : ''}`} onClick={() => { setDbSubTab('spans'); setShowAddForm(false); }}>Spans</button>
               <button className={`sub-tab-btn ${dbSubTab === 'cables' ? 'active' : ''}`} onClick={() => { setDbSubTab('cables'); setShowAddForm(false); }}>Cables</button>
               <button className={`sub-tab-btn ${dbSubTab === 'logs' ? 'active' : ''}`} onClick={() => { setDbSubTab('logs'); setShowAddForm(false); }}>Fault Logs</button>
+              <button className={`sub-tab-btn ${dbSubTab === 'cloud' ? 'active' : ''}`} onClick={() => { setDbSubTab('cloud'); setShowAddForm(false); }}>☁️ Cloud Sync</button>
             </div>
 
-            <div className="card" style={{ padding: '14px' }}>
+            {dbSubTab !== 'cloud' ? (
+              <div className="card" style={{ padding: '14px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                 <span style={{ fontSize: '14px', fontWeight: '600', textTransform: 'capitalize' }}>
                   {dbSubTab} Registry ({
@@ -2391,7 +2668,199 @@ export default function App() {
                   </table>
                 )}
               </div>
-            </div>
+              </div>
+            ) : (
+              <div className="card" style={{ padding: '18px' }}>
+                <div className="card-title" style={{ marginBottom: '12px' }}>
+                  ☁️ Firebase Cloud Sync Settings
+                </div>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '16px', lineHeight: '1.4' }}>
+                  Enable real-time synchronization of your OHTL ring inspector network database registry (towers, spans, underground cables, fault logs, and sequences) across devices using Cloud Firestore.
+                </p>
+
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  background: 'rgba(255,255,255,0.02)',
+                  border: '1px solid var(--border-color)',
+                  padding: '12px',
+                  borderRadius: '8px',
+                  marginBottom: '18px'
+                }}>
+                  <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--text-secondary)' }}>Status:</div>
+                  <span style={{ 
+                    fontSize: '11px',
+                    padding: '3px 8px',
+                    borderRadius: '12px',
+                    fontWeight: '600',
+                    border: '1px solid',
+                    textTransform: 'uppercase',
+                    color: fbStatus === 'connected' ? 'var(--success)' : fbStatus === 'connecting' ? 'var(--warning)' : fbStatus === 'error' ? 'var(--accent)' : 'var(--text-muted)',
+                    background: fbStatus === 'connected' ? 'rgba(5, 196, 107, 0.15)' : fbStatus === 'connecting' ? 'rgba(255, 177, 66, 0.15)' : fbStatus === 'error' ? 'rgba(245, 59, 87, 0.15)' : 'rgba(255,255,255,0.05)',
+                    borderColor: fbStatus === 'connected' ? 'rgba(5, 196, 107, 0.3)' : fbStatus === 'connecting' ? 'rgba(255, 177, 66, 0.3)' : fbStatus === 'error' ? 'rgba(245, 59, 87, 0.3)' : 'rgba(255,255,255,0.1)'
+                  }}>
+                    {fbStatus === 'connected' ? '● Connected to Cloud' : fbStatus === 'connecting' ? '⚡ Connecting...' : fbStatus === 'error' ? '▲ Connection Error' : '○ Local-Only (Disconnected)'}
+                  </span>
+                </div>
+
+                {fbError && (
+                  <div style={{
+                    background: 'rgba(245, 59, 87, 0.08)',
+                    border: '1px solid rgba(245, 59, 87, 0.2)',
+                    color: 'var(--accent)',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                    fontSize: '12px',
+                    marginBottom: '16px',
+                    lineHeight: '1.4'
+                  }}>
+                    <strong>Connection Error:</strong> {fbError}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    Firebase Web Config Credentials
+                  </div>
+                  
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <div className="form-group" style={{ margin: 0 }}>
+                      <label style={{ fontSize: '10px' }}>API Key</label>
+                      <input 
+                        type="password" 
+                        className="form-input" 
+                        placeholder="AIzaSy..." 
+                        value={fbApiKey} 
+                        onChange={e => setFbApiKey(e.target.value)} 
+                        style={{ padding: '8px 12px', fontSize: '12px' }}
+                      />
+                    </div>
+                    <div className="form-group" style={{ margin: 0 }}>
+                      <label style={{ fontSize: '10px' }}>Auth Domain</label>
+                      <input 
+                        type="text" 
+                        className="form-input" 
+                        placeholder="project-id.firebaseapp.com" 
+                        value={fbAuthDomain} 
+                        onChange={e => setFbAuthDomain(e.target.value)} 
+                        style={{ padding: '8px 12px', fontSize: '12px' }}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <div className="form-group" style={{ margin: 0 }}>
+                      <label style={{ fontSize: '10px' }}>Project ID</label>
+                      <input 
+                        type="text" 
+                        className="form-input" 
+                        placeholder="project-id" 
+                        value={fbProjectId} 
+                        onChange={e => setFbProjectId(e.target.value)} 
+                        style={{ padding: '8px 12px', fontSize: '12px' }}
+                      />
+                    </div>
+                    <div className="form-group" style={{ margin: 0 }}>
+                      <label style={{ fontSize: '10px' }}>Storage Bucket</label>
+                      <input 
+                        type="text" 
+                        className="form-input" 
+                        placeholder="project-id.appspot.com" 
+                        value={fbStorageBucket} 
+                        onChange={e => setFbStorageBucket(e.target.value)} 
+                        style={{ padding: '8px 12px', fontSize: '12px' }}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <div className="form-group" style={{ margin: 0 }}>
+                      <label style={{ fontSize: '10px' }}>Messaging Sender ID</label>
+                      <input 
+                        type="text" 
+                        className="form-input" 
+                        placeholder="1234567890" 
+                        value={fbMessagingSenderId} 
+                        onChange={e => setFbMessagingSenderId(e.target.value)} 
+                        style={{ padding: '8px 12px', fontSize: '12px' }}
+                      />
+                    </div>
+                    <div className="form-group" style={{ margin: 0 }}>
+                      <label style={{ fontSize: '10px' }}>App ID</label>
+                      <input 
+                        type="text" 
+                        className="form-input" 
+                        placeholder="1:1234:web:abcd" 
+                        value={fbAppId} 
+                        onChange={e => setFbAppId(e.target.value)} 
+                        style={{ padding: '8px 12px', fontSize: '12px' }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                  <button 
+                    className="btn-primary" 
+                    style={{ flex: 1, padding: '10px', fontSize: '13px', borderRadius: '8px', minWidth: '150px' }} 
+                    onClick={handleSaveFbConfig}
+                  >
+                    <Check size={16} /> Save & Connect Cloud
+                  </button>
+
+                  {fbConfig && (
+                    <button 
+                      className="btn-primary" 
+                      style={{ 
+                        flex: 1, 
+                        padding: '10px', 
+                        fontSize: '13px', 
+                        borderRadius: '8px', 
+                        background: 'rgba(245, 59, 87, 0.1)', 
+                        border: '1px solid rgba(245, 59, 87, 0.2)', 
+                        color: 'var(--accent)',
+                        minWidth: '150px'
+                      }} 
+                      onClick={handleClearFbConfig}
+                    >
+                      <Trash2 size={16} /> Disconnect & Clear
+                    </button>
+                  )}
+                </div>
+
+                {fbStatus === 'connected' && (
+                  <div style={{
+                    marginTop: '20px',
+                    paddingTop: '16px',
+                    borderTop: '1px solid var(--border-color)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '12px'
+                  }}>
+                    <div style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      Sync Operations
+                    </div>
+                    <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                      <button 
+                        className="btn-primary" 
+                        style={{ flex: 1, padding: '10px', fontSize: '13px', borderRadius: '8px', minWidth: '140px', background: 'linear-gradient(135deg, var(--secondary), var(--primary))' }}
+                        onClick={uploadToCloud}
+                      >
+                        <Upload size={16} /> Backup/Upload Data
+                      </button>
+                      <button 
+                        className="btn-primary" 
+                        style={{ flex: 1, padding: '10px', fontSize: '13px', borderRadius: '8px', minWidth: '140px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-color)', color: '#fff' }}
+                        onClick={downloadFromCloud}
+                      >
+                        <Download size={16} /> Restore/Download Data
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 

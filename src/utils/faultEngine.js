@@ -138,7 +138,7 @@ export const locateFault = ({ lineId, pov, distance, appSequences }) => {
   const faultLng = targetSegment.fromCoords.lng + (targetSegment.toCoords.lng - targetSegment.fromCoords.lng) * ratio;
 
   // Compile description highlighting if the fault sits on the loop transit line or the target line:
-  let desc = "";
+  let desc;
   const isCable = targetSegment.type === 'cable';
   const elementStr = isCable 
     ? `cable segment: "${targetSegment.name}"` 
