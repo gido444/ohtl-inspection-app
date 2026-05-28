@@ -42,6 +42,42 @@ const towerIcon = (insulatorType) => new L.DivIcon({
   iconAnchor: [7, 7]
 });
 
+const towerIconWithNumber = (insulatorType, numText) => new L.DivIcon({
+  html: `<div style="
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  ">
+    <div style="
+      width: 16px; 
+      height: 16px; 
+      background-color: ${insulatorType === 'Tension' ? '#4facfe' : insulatorType === 'Suspension' ? '#00f2fe' : insulatorType === 'UG Cable' ? '#8c7ae6' : '#94a3b8'}; 
+      border: 2px solid #fff; 
+      border-radius: 50%;
+      box-shadow: 0 0 8px ${insulatorType === 'Tension' ? '#4facfe' : insulatorType === 'Suspension' ? '#00f2fe' : insulatorType === 'UG Cable' ? '#8c7ae6' : '#94a3b8'};
+    "></div>
+    <div style="
+      position: absolute;
+      top: 18px;
+      background: rgba(8, 12, 20, 0.85);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      padding: 1px 4px;
+      font-size: 9px;
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      pointer-events: none;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    ">${numText}</div>
+  </div>`,
+  className: 'custom-tower-marker-labeled',
+  iconSize: [16, 16],
+  iconAnchor: [8, 8]
+});
+
 const faultIcon = new L.DivIcon({
   html: `<div class="fault-pulse-marker" style="
     width: 20px; 
@@ -87,6 +123,19 @@ const MapRecenter = ({ center }) => {
       map.setView([center.lat, center.lng], 13);
     }
   }, [center, map]);
+  return null;
+};
+
+// Component to dynamically invalidate Leaflet size when map containers are expanded/resized
+const MapResizer = ({ isExpanded }) => {
+  const map = useMap();
+  useEffect(() => {
+    // Short timeout to allow container resizing animations to finish
+    const timer = setTimeout(() => {
+      map.invalidateSize();
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [isExpanded, map]);
   return null;
 };
 
@@ -195,6 +244,7 @@ export default function App() {
   const [appSequences, setAppSequences] = useState(APP_SEQUENCES);
   const [isMapExpanded, setIsMapExpanded] = useState(false);
   const [mapView, setMapView] = useState('dark');
+  const [themeMode, setThemeMode] = useState('system'); // 'light', 'dark', 'system'
 
   // Sync / Offline State
   const [isSynced, setIsSynced] = useState(true);
@@ -211,7 +261,7 @@ export default function App() {
   const [simIndex, setSimIndex] = useState(0);
   const [simLine, setSimLine] = useState('Line 1');
   const [simBearing, setSimBearing] = useState(45);
-  const [speechEnabled, setSpeechEnabled] = useState(true);
+  const [speechEnabled, setSpeechEnabled] = useState(false);
   const [simNotifications, setSimNotifications] = useState([]);
   
   // Real-Time GPS and Mock GPS state
@@ -233,6 +283,32 @@ export default function App() {
   const [editFormData, setEditFormData] = useState({});
   const [newRowFormData, setNewRowFormData] = useState({});
   const [showAddForm, setShowAddForm] = useState(false);
+
+  // Application Theme Switcher Effect (Light / Dark / System Default)
+  useEffect(() => {
+    const root = document.documentElement;
+    const applyTheme = (theme) => {
+      if (theme === 'light') {
+        root.classList.add('light-theme');
+      } else {
+        root.classList.remove('light-theme');
+      }
+    };
+
+    if (themeMode === 'system') {
+      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      const handleSystemThemeChange = (e) => {
+        applyTheme(e.matches ? 'dark' : 'light');
+      };
+      applyTheme(mediaQuery.matches ? 'dark' : 'light');
+      mediaQuery.addEventListener('change', handleSystemThemeChange);
+      return () => {
+        mediaQuery.removeEventListener('change', handleSystemThemeChange);
+      };
+    } else {
+      applyTheme(themeMode);
+    }
+  }, [themeMode]);
 
   const getTileUrl = () => {
     if (mapView === 'satellite') {
@@ -475,7 +551,8 @@ export default function App() {
         ]);
 
         if (speechEnabled) {
-          speakNotification(alertMsg);
+          const spokenMsg = `Approaching tower ${t.name}. Distance: ${distance} meters.`;
+          speakNotification(spokenMsg);
         }
       }
     });
@@ -501,12 +578,44 @@ export default function App() {
     announcedTowers.current.clear();
   }, [gpsMode]);
 
-  // Helper function for Text to Speech vocalization
+  // Pre-load speech synthesis voices on mount
+  useEffect(() => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.getVoices();
+    }
+  }, []);
+
+  // Helper function for Text to Speech vocalization with natural voice selection
   const speakNotification = (text) => {
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel(); // kill existing speeches
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 1.0;
+      
+      const voices = window.speechSynthesis.getVoices();
+      const preferredVoices = [
+        'Google US English', 
+        'Microsoft Zira', 
+        'Siri', 
+        'en-US-Neural', 
+        'en-US', 
+        'en-GB'
+      ];
+      
+      let selectedVoice = null;
+      for (const voiceName of preferredVoices) {
+        selectedVoice = voices.find(v => v.name.includes(voiceName) || v.lang === voiceName);
+        if (selectedVoice) break;
+      }
+      
+      if (!selectedVoice) {
+        selectedVoice = voices.find(v => v.lang.startsWith('en')) || voices[0];
+      }
+      
+      if (selectedVoice) {
+        utterance.voice = selectedVoice;
+      }
+      
+      utterance.rate = 0.85; // Slightly slower, more clear and less robotic
       utterance.pitch = 1.0;
       window.speechSynthesis.speak(utterance);
     }
@@ -1044,6 +1153,27 @@ export default function App() {
             </div>
           </div>
           <div className="sync-actions" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <select
+              className="form-select theme-select"
+              style={{
+                padding: '4px 8px',
+                fontSize: '11px',
+                width: 'auto',
+                margin: 0,
+                height: '26px',
+                background: 'var(--bg-surface-elevated)',
+                border: '1px solid var(--border-color)',
+                color: 'var(--text-primary)',
+                borderRadius: '6px',
+                cursor: 'pointer'
+              }}
+              value={themeMode}
+              onChange={e => setThemeMode(e.target.value)}
+            >
+              <option value="system">💻 System Theme</option>
+              <option value="light">☀️ Light Theme</option>
+              <option value="dark">🌙 Dark Theme</option>
+            </select>
             {!isSynced && (
               <button className="sub-tab-btn active" style={{ padding: '4px 8px', display: 'flex', gap: '4px' }} onClick={handleCloudSync}>
                 <Save size={12} /> Sync
@@ -1132,6 +1262,7 @@ export default function App() {
                   attribution={getTileAttribution()}
                   url={getTileUrl()}
                 />
+                <MapResizer isExpanded={isMapExpanded} />
                 {/* Draw Substations */}
                 {Object.values(SUBSTATIONS).map(sub => (
                   <Marker key={sub.id} position={[sub.lat, sub.lng]} icon={substationIcon}>
@@ -1228,146 +1359,309 @@ export default function App() {
         )}
 
         {/* TABS 2: FAULT LOCATOR TOOL */}
-        {activeTab === 'locator' && (
-          <div className="tab-pane fault-locator-layout animate-fade">
-            <div className="card">
-              <div className="card-title">
-                <ShieldAlert /> Fault Locator Engine
-              </div>
-              
-              <div className="form-group">
-                <label>Target Line Network</label>
-                <select className="form-select" value={locatorLine} onChange={e => {
-                  setLocatorLine(e.target.value);
-                  setLocatorPov(e.target.value === 'Line 3' ? 'APRCO' : 'MidElec');
-                }}>
-                  <option value="Line 1">Line 1 (Midelec - APRCO)</option>
-                  <option value="Line 2">Line 2 (Midelec - APC)</option>
-                  <option value="Line 3">Line 3 (APRCO - APC)</option>
-                </select>
-              </div>
+        {activeTab === 'locator' && (() => {
+          const getTowerCoordsAndInfo = (id) => {
+            if (!id) return null;
+            const t = towers.find(x => x.id === id);
+            if (t) {
+              return {
+                lat: t.lat,
+                lng: t.lng,
+                num: t.num || t.id,
+                name: t.name || t.id,
+                insulatorType: t.insulatorType
+              };
+            }
+            const sub = SUBSTATIONS[id];
+            if (sub) {
+              return {
+                lat: sub.lat,
+                lng: sub.lng,
+                num: sub.id,
+                name: sub.name,
+                insulatorType: 'Substation'
+              };
+            }
+            return null;
+          };
 
-              <div className="form-group">
-                <label>Point of View (POV) Relay Substation</label>
-                <select className="form-select" value={locatorPov} onChange={e => setLocatorPov(e.target.value)}>
-                  {locatorLine === 'Line 1' && (
-                    <>
-                      <option value="MidElec">MidElec Protection Relay</option>
-                      <option value="APRCO">APRCO Protection Relay</option>
-                      <option value="APC">APC Protection Relay (via Line 3 loop)</option>
-                    </>
-                  )}
-                  {locatorLine === 'Line 2' && (
-                    <>
-                      <option value="MidElec">MidElec Protection Relay</option>
-                      <option value="APC">APC Protection Relay</option>
-                      <option value="APRCO">APRCO Protection Relay (via Line 3 loop)</option>
-                    </>
-                  )}
-                  {locatorLine === 'Line 3' && (
-                    <>
-                      <option value="APRCO">APRCO Protection Relay</option>
-                      <option value="APC">APC Protection Relay</option>
-                      <option value="MidElec">MidElec Protection Relay (via loop)</option>
-                    </>
-                  )}
-                </select>
-              </div>
+          const preTowerInfo = locatorResult?.success ? getTowerCoordsAndInfo(locatorResult.from) : null;
+          const postTowerInfo = locatorResult?.success ? getTowerCoordsAndInfo(locatorResult.to) : null;
+          const faultSpanDistance = (preTowerInfo && postTowerInfo) 
+            ? getDistance(preTowerInfo.lat, preTowerInfo.lng, postTowerInfo.lat, postTowerInfo.lng) 
+            : 300;
+          const faultPercentage = (faultSpanDistance > 0 && locatorResult?.relativeOffset !== undefined)
+            ? Math.min(100, Math.round((locatorResult.relativeOffset / faultSpanDistance) * 100))
+            : 50;
 
-              <div className="form-group">
-                <label>Distance to Fault reported by Relay (Df - meters)</label>
-                <input 
-                  type="number" 
-                  className="form-input" 
-                  value={locatorDistance} 
-                  min="0"
-                  max="15000"
-                  onChange={e => setLocatorDistance(parseFloat(e.target.value) || 0)} 
-                />
-              </div>
+          return (
+            <div className="tab-pane fault-locator-layout animate-fade">
+              <div className="card">
+                <div className="card-title">
+                  <ShieldAlert /> Fault Locator Engine
+                </div>
+                
+                <div className="form-group">
+                  <label>Target Line Network</label>
+                  <select className="form-select" value={locatorLine} onChange={e => {
+                    setLocatorLine(e.target.value);
+                    setLocatorPov(e.target.value === 'Line 3' ? 'APRCO' : 'MidElec');
+                  }}>
+                    <option value="Line 1">Line 1 (Midelec - APRCO)</option>
+                    <option value="Line 2">Line 2 (Midelec - APC)</option>
+                    <option value="Line 3">Line 3 (APRCO - APC)</option>
+                  </select>
+                </div>
 
-              <button className="btn-primary" onClick={handleLocateFault}>
-                <Navigation size={18} /> Pinpoint Fault Location
-              </button>
+                <div className="form-group">
+                  <label>Point of View (POV) Relay Substation</label>
+                  <select className="form-select" value={locatorPov} onChange={e => setLocatorPov(e.target.value)}>
+                    {locatorLine === 'Line 1' && (
+                      <>
+                        <option value="MidElec">MidElec Protection Relay</option>
+                        <option value="APRCO">APRCO Protection Relay</option>
+                        <option value="APC">APC Protection Relay (via Line 3 loop)</option>
+                      </>
+                    )}
+                    {locatorLine === 'Line 2' && (
+                      <>
+                        <option value="MidElec">MidElec Protection Relay</option>
+                        <option value="APC">APC Protection Relay</option>
+                        <option value="APRCO">APRCO Protection Relay (via Line 3 loop)</option>
+                      </>
+                    )}
+                    {locatorLine === 'Line 3' && (
+                      <>
+                        <option value="APRCO">APRCO Protection Relay</option>
+                        <option value="APC">APC Protection Relay</option>
+                        <option value="MidElec">MidElec Protection Relay (via loop)</option>
+                      </>
+                    )}
+                  </select>
+                </div>
 
-              {locatorResult && (
-                <div className="result-box">
-                  {locatorResult.success ? (
-                    <>
-                      <div className="result-header">
-                        <Zap size={16} /> Fault Located!
-                      </div>
-                      <div className="result-body">
-                        <p style={{ fontWeight: '600', color: '#fff', marginBottom: '8px' }}>
-                          {locatorResult.description}
-                        </p>
-                        <p>Segment Name: {locatorResult.segmentName}</p>
-                        <p>Span Endpoints: {locatorResult.from} to {locatorResult.to}</p>
-                        <p>Offset from POV start: {locatorResult.relativeOffset} m</p>
-                        <p>Total Line Length: {locatorResult.totalLineLength} m</p>
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                          Estimated coordinates: {locatorResult.faultCoords.lat.toFixed(6)}, {locatorResult.faultCoords.lng.toFixed(6)}
+                <div className="form-group">
+                  <label>Distance to Fault reported by Relay (Df - meters)</label>
+                  <input 
+                    type="number" 
+                    className="form-input" 
+                    value={locatorDistance} 
+                    min="0"
+                    max="15000"
+                    onChange={e => setLocatorDistance(parseFloat(e.target.value) || 0)} 
+                  />
+                </div>
+
+                <button className="btn-primary" onClick={handleLocateFault}>
+                  <Navigation size={18} /> Pinpoint Fault Location
+                </button>
+
+                {locatorResult && (
+                  <div className="result-box">
+                    {locatorResult.success ? (
+                      <>
+                        <div className="result-header">
+                          <Zap size={16} /> Fault Located!
                         </div>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="result-header" style={{ color: 'var(--accent)' }}>
-                        <ShieldAlert size={16} /> Location Error
-                      </div>
-                      <div className="result-body">
-                        {locatorResult.error} (Total length: {locatorResult.totalLength} m)
-                      </div>
-                    </>
-                  )}
+                        <div className="result-body">
+                          <p style={{ fontWeight: '600', color: '#fff', marginBottom: '8px' }}>
+                            {locatorResult.description}
+                          </p>
+                          <p>Segment Name: {locatorResult.segmentName}</p>
+                          <p>Span Endpoints: {locatorResult.from} to {locatorResult.to}</p>
+                          <p>Offset from POV start: {locatorResult.relativeOffset} m</p>
+                          <p>Total Line Length: {locatorResult.totalLineLength} m</p>
+                          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                            Estimated coordinates: {locatorResult.faultCoords.lat.toFixed(6)}, {locatorResult.faultCoords.lng.toFixed(6)}
+                          </div>
+                        </div>
+
+                        {/* Visual Span Schematic Plot */}
+                        {preTowerInfo && postTowerInfo && (
+                          <div className="fault-schematic-plot" style={{
+                            marginTop: '15px',
+                            padding: '16px',
+                            background: 'rgba(255, 255, 255, 0.03)',
+                            border: '1px solid var(--border-color)',
+                            borderRadius: '12px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '12px'
+                          }}>
+                            <div style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <Activity size={12} /> Fault Span Schematic Plot
+                            </div>
+                            
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'relative', margin: '20px 0', padding: '0 10px' }}>
+                              {/* Left Tower */}
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', zIndex: 2 }}>
+                                <div style={{
+                                  width: '28px',
+                                  height: '28px',
+                                  borderRadius: '50%',
+                                  background: 'var(--secondary)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  border: '3px solid var(--bg-surface-elevated)',
+                                  boxShadow: '0 0 10px var(--secondary)'
+                                }}>
+                                  <span style={{ fontSize: '10px', fontWeight: '800', color: '#fff' }}>{preTowerInfo.num}</span>
+                                </div>
+                                <span style={{ fontSize: '11px', marginTop: '6px', fontWeight: '600', color: 'var(--text-primary)' }}>Tower {preTowerInfo.num}</span>
+                                <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>0 m</span>
+                              </div>
+
+                              {/* Line with Fault marker */}
+                              <div style={{
+                                position: 'absolute',
+                                left: '40px',
+                                right: '40px',
+                                height: '6px',
+                                background: 'rgba(255, 255, 255, 0.08)',
+                                borderRadius: '3px',
+                                top: '11px',
+                                zIndex: 1
+                              }}>
+                                {/* Red Fault indicator at relative distance */}
+                                <div style={{
+                                  position: 'absolute',
+                                  left: `${faultPercentage}%`,
+                                  top: '50%',
+                                  transform: 'translate(-50%, -50%)',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'center'
+                                }}>
+                                  <div className="fault-pulse-marker" style={{
+                                    width: '16px',
+                                    height: '16px',
+                                    backgroundColor: 'var(--accent)',
+                                    border: '2px solid #fff',
+                                    borderRadius: '50%',
+                                    boxShadow: '0 0 12px var(--accent)'
+                                  }}></div>
+                                  <span style={{
+                                    position: 'absolute',
+                                    top: '-20px',
+                                    background: 'var(--accent)',
+                                    color: '#fff',
+                                    fontSize: '9px',
+                                    fontWeight: '700',
+                                    padding: '2px 6px',
+                                    borderRadius: '4px',
+                                    whiteSpace: 'nowrap',
+                                    boxShadow: '0 2px 4px rgba(0,0,0,0.3)'
+                                  }}>
+                                    FAULT @ {locatorResult.relativeOffset}m
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* Right Tower */}
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', zIndex: 2 }}>
+                                <div style={{
+                                  width: '28px',
+                                  height: '28px',
+                                  borderRadius: '50%',
+                                  background: 'var(--primary)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  border: '3px solid var(--bg-surface-elevated)',
+                                  boxShadow: '0 0 10px var(--primary)'
+                                }}>
+                                  <span style={{ fontSize: '10px', fontWeight: '800', color: '#fff' }}>{postTowerInfo.num}</span>
+                                </div>
+                                <span style={{ fontSize: '11px', marginTop: '6px', fontWeight: '600', color: 'var(--text-primary)' }}>Tower {postTowerInfo.num}</span>
+                                <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>
+                                  {faultSpanDistance} m
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <div className="result-header" style={{ color: 'var(--accent)' }}>
+                          <ShieldAlert size={16} /> Location Error
+                        </div>
+                        <div className="result-body">
+                          {locatorResult.error} (Total length: {locatorResult.totalLength} m)
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {locatorResult?.success && (
+                <div className="card locator-map-card" style={{ padding: 0, overflow: 'hidden' }}>
+                  <MapContainer center={[locatorResult.faultCoords.lat, locatorResult.faultCoords.lng]} zoom={14} scrollWheelZoom={false}>
+                    <TileLayer
+                      attribution={getTileAttribution()}
+                      url={getTileUrl()}
+                    />
+                    <MapRecenter center={locatorResult.faultCoords} />
+                    
+                    {/* Draw Spans (Lines) */}
+                    {spans.map(span => {
+                      const fromT = towers.find(t => t.id === span.from);
+                      const toT = towers.find(t => t.id === span.to);
+                      if (!fromT || !toT) return null;
+                      return (
+                        <Polyline key={span.id} positions={[[fromT.lat, fromT.lng], [toT.lat, toT.lng]]} color="#3a4f7c" weight={2} />
+                      );
+                    })}
+
+                    {/* Draw Pre and Post Towers on the Map */}
+                    {preTowerInfo && (
+                      <Marker position={[preTowerInfo.lat, preTowerInfo.lng]} icon={towerIconWithNumber(preTowerInfo.insulatorType, preTowerInfo.num)}>
+                        <Popup>
+                          <strong>Tower {preTowerInfo.num} (Before Fault)</strong><br/>
+                          Name: {preTowerInfo.name}<br/>
+                          Insulator: {preTowerInfo.insulatorType}
+                        </Popup>
+                      </Marker>
+                    )}
+
+                    {postTowerInfo && (
+                      <Marker position={[postTowerInfo.lat, postTowerInfo.lng]} icon={towerIconWithNumber(postTowerInfo.insulatorType, postTowerInfo.num)}>
+                        <Popup>
+                          <strong>Tower {postTowerInfo.num} (After Fault)</strong><br/>
+                          Name: {postTowerInfo.name}<br/>
+                          Insulator: {postTowerInfo.insulatorType}
+                        </Popup>
+                      </Marker>
+                    )}
+                    
+                    {/* Highlight Fault location */}
+                    <Marker position={[locatorResult.faultCoords.lat, locatorResult.faultCoords.lng]} icon={faultIcon}>
+                      <Popup>
+                        <strong>Estimated Fault Point</strong><br/>
+                        {locatorResult.segmentName}<br/>
+                        +{locatorResult.relativeOffset}m past {locatorResult.from}
+                      </Popup>
+                    </Marker>
+
+                    {/* Where Am I Button */}
+                    <WhereAmIButton setExternalMarker={setUserGpsLocation} />
+
+                    {/* User GPS location marker */}
+                    {userGpsLocation && (
+                      <Marker position={[userGpsLocation.lat, userGpsLocation.lng]} icon={userGpsIcon}>
+                        <Popup>
+                          <strong>Your Current Location</strong>
+                        </Popup>
+                      </Marker>
+                    )}
+                  </MapContainer>
                 </div>
               )}
             </div>
-
-            {locatorResult?.success && (
-              <div className="card" style={{ padding: 0, height: '220px', overflow: 'hidden' }}>
-                <MapContainer center={[locatorResult.faultCoords.lat, locatorResult.faultCoords.lng]} zoom={14} scrollWheelZoom={false}>
-                  <TileLayer
-                    attribution={getTileAttribution()}
-                    url={getTileUrl()}
-                  />
-                  <MapRecenter center={locatorResult.faultCoords} />
-                  
-                  {/* Draw Spans (Lines) */}
-                  {spans.map(span => {
-                    const fromT = towers.find(t => t.id === span.from);
-                    const toT = towers.find(t => t.id === span.to);
-                    if (!fromT || !toT) return null;
-                    return (
-                      <Polyline key={span.id} positions={[[fromT.lat, fromT.lng], [toT.lat, toT.lng]]} color="#3a4f7c" weight={2} />
-                    );
-                  })}
-                  
-                  {/* Highlight Fault location */}
-                  <Marker position={[locatorResult.faultCoords.lat, locatorResult.faultCoords.lng]} icon={faultIcon}>
-                    <Popup>
-                      <strong>Estimated Fault Point</strong><br/>
-                      {locatorResult.segmentName}<br/>
-                      +{locatorResult.relativeOffset}m past {locatorResult.from}
-                    </Popup>
-                  </Marker>
-
-                  {/* Where Am I Button */}
-                  <WhereAmIButton setExternalMarker={setUserGpsLocation} />
-
-                  {/* User GPS location marker */}
-                  {userGpsLocation && (
-                    <Marker position={[userGpsLocation.lat, userGpsLocation.lng]} icon={userGpsIcon}>
-                      <Popup>
-                        <strong>Your Current Location</strong>
-                      </Popup>
-                    </Marker>
-                  )}
-                </MapContainer>
-              </div>
-            )}
-          </div>
-        )}
+          );
+        })()}
 
         {/* TABS 3: GEOFENCE SIMULATOR */}
         {activeTab === 'geofence' && (
