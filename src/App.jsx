@@ -260,7 +260,7 @@ export default function App() {
   const [themeMode, setThemeMode] = useState(() => localStorage.getItem('ohtl_theme_mode') || 'system');
 
   // Shared Global Cloud Database Configuration
-  const SHARED_BIN_ID = "4u-LixfVA4";
+  const SHARED_BIN_ID = "uz6oi7it9U5VbwnxJfud4";
   const [syncStatus, setSyncStatus] = useState('connected'); // 'connected', 'syncing', 'error'
   const [syncError, setSyncError] = useState(null);
 
@@ -391,7 +391,7 @@ export default function App() {
       }, 0);
 
       try {
-        const res = await fetch(`https://jsonbin-zeta.vercel.app/api/bins/${SHARED_BIN_ID}`);
+        const res = await fetch(`https://kvdb.io/${SHARED_BIN_ID}/ohtl_data`);
         if (!res.ok) {
           throw new Error(`HTTP error! Status: ${res.status}`);
         }
@@ -431,8 +431,8 @@ export default function App() {
     setSyncStatus('syncing');
     setSyncError(null);
     try {
-      const res = await fetch(`https://jsonbin-zeta.vercel.app/api/bins/${SHARED_BIN_ID}`, {
-        method: 'PUT',
+      const res = await fetch(`https://kvdb.io/${SHARED_BIN_ID}/ohtl_data`, {
+        method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
@@ -470,7 +470,7 @@ export default function App() {
     setSyncStatus('syncing');
     setSyncError(null);
     try {
-      const res = await fetch(`https://jsonbin-zeta.vercel.app/api/bins/${SHARED_BIN_ID}`);
+      const res = await fetch(`https://kvdb.io/${SHARED_BIN_ID}/ohtl_data`);
       if (!res.ok) {
         throw new Error(`HTTP error! Status: ${res.status}`);
       }
@@ -1250,7 +1250,7 @@ export default function App() {
     setIsSynced(false);
   };
 
-  // Sync back to cloud (JSONBin shared database)
+  // Sync back to cloud (KVdb shared database)
   const handleCloudSync = () => {
     uploadToCloud();
   };
