@@ -81,6 +81,7 @@ body {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
   max-width: 480px; /* Mobile Viewport constraint for layout fidelity */
   margin: 0 auto;
   background: var(--bg-base);
@@ -149,15 +150,11 @@ body {
   flex: 1;
   overflow-y: auto;
   padding: 16px;
-  padding-bottom: 90px; /* space for navbar */
+  padding-bottom: 24px; /* space at bottom */
 }
 
 /* Bottom Navigation */
 .app-navbar {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
   height: 72px;
   background: var(--bg-navbar);
   backdrop-filter: blur(20px);
@@ -167,6 +164,7 @@ body {
   align-items: center;
   z-index: 100;
   padding: 0 10px;
+  flex-shrink: 0;
 }
 
 .nav-item {
@@ -675,7 +673,7 @@ tr:hover {
   display: flex;
   flex-direction: column;
   flex: 1;
-  height: 100%;
+  min-height: 0;
   overflow: hidden;
   position: relative;
 }
@@ -689,10 +687,12 @@ tr:hover {
     border: none;
     box-shadow: none;
     height: 100vh;
+    height: 100dvh;
   }
 
   .app-main-wrapper {
     height: 100vh;
+    height: 100dvh;
   }
 
   /* Sidebar styling instead of bottom navbar */
@@ -700,6 +700,7 @@ tr:hover {
     position: static;
     width: 260px;
     height: 100vh;
+    height: 100dvh;
     flex-direction: column;
     justify-content: flex-start;
     align-items: stretch;
