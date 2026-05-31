@@ -266,6 +266,26 @@ const ResetViewButton = ({ bounds, defaultCenter, defaultZoom }) => {
   );
 };
 
+// Component to fit bounds on mount after a short delay to ensure container size is resolved
+const InitialBoundsFitter = ({ bounds }) => {
+  const map = useMap();
+  useEffect(() => {
+    if (bounds && bounds.length > 0) {
+      const timer = setTimeout(() => {
+        map.invalidateSize();
+        try {
+          map.fitBounds(bounds, { padding: [30, 30] });
+        } catch (err) {
+          console.error("InitialBoundsFitter error:", err);
+        }
+      }, 250);
+      return () => clearTimeout(timer);
+    }
+  }, [bounds, map]);
+  return null;
+};
+
+
 
 // Distance computation helper
 const getDistance = (lat1, lon1, lat2, lon2) => {
@@ -827,7 +847,8 @@ export default function App() {
         ]);
 
         if (speechEnabled) {
-          const spokenMsg = `Approaching tower ${t.name}. Distance: ${distance} meters.`;
+          const nameToSpeak = t.name.toLowerCase().includes('tower') ? t.name : `tower ${t.name}`;
+          const spokenMsg = `Approaching ${nameToSpeak}. Distance: ${distance} meters.`;
           speakNotification(spokenMsg);
         }
       }
@@ -1538,6 +1559,7 @@ export default function App() {
                   url={getTileUrl()}
                 />
                 <MapResizer isExpanded={isMapExpanded} />
+                <InitialBoundsFitter bounds={allOhtlCoords} />
                 {/* Draw Substations */}
                 {Object.values(SUBSTATIONS).map(sub => (
                   <Marker key={sub.id} position={[sub.lat, sub.lng]} icon={substationIcon}>
@@ -1742,7 +1764,7 @@ export default function App() {
                           <Zap size={16} /> Fault Located!
                         </div>
                         <div className="result-body">
-                          <p style={{ fontWeight: '600', color: '#fff', marginBottom: '8px' }}>
+                          <p style={{ fontWeight: '600', color: 'var(--text-primary)', marginBottom: '8px' }}>
                             {locatorResult.description}
                           </p>
                           <p>Segment Name: {locatorResult.segmentName}</p>
@@ -1874,87 +1896,84 @@ export default function App() {
                 )}
               </div>
 
-              {locatorResult?.success && (
-                <div className="card locator-map-card" style={{ padding: 0, overflow: 'hidden' }}>
-                  <MapContainer 
-                    bounds={[
-                      ...(locatorResult?.faultCoords ? [[locatorResult.faultCoords.lat, locatorResult.faultCoords.lng]] : []),
-                      ...(preTowerInfo ? [[preTowerInfo.lat, preTowerInfo.lng]] : []),
-                      ...(postTowerInfo ? [[postTowerInfo.lat, postTowerInfo.lng]] : [])
-                    ]} 
-                    scrollWheelZoom={false}
-                  >
-                    <TileLayer
-                      attribution={getTileAttribution()}
-                      url={getTileUrl()}
-                    />
-                    <MapRecenter center={locatorResult.faultCoords} />
-                    
-                    {/* Draw Spans (Lines) */}
-                    {spans.map(span => {
-                      const fromT = towers.find(t => t.id === span.from);
-                      const toT = towers.find(t => t.id === span.to);
-                      if (!fromT || !toT) return null;
-                      return (
-                        <Polyline key={span.id} positions={[[fromT.lat, fromT.lng], [toT.lat, toT.lng]]} color="#3a4f7c" weight={2} />
-                      );
-                    })}
+              {locatorResult?.success && (() => {
+                const locatorBounds = [
+                  ...(locatorResult?.faultCoords ? [[locatorResult.faultCoords.lat, locatorResult.faultCoords.lng]] : []),
+                  ...(preTowerInfo ? [[preTowerInfo.lat, preTowerInfo.lng]] : []),
+                  ...(postTowerInfo ? [[postTowerInfo.lat, postTowerInfo.lng]] : [])
+                ];
+                return (
+                  <div className="card locator-map-card" style={{ padding: 0, overflow: 'hidden' }}>
+                    <MapContainer bounds={locatorBounds} scrollWheelZoom={false}>
+                      <TileLayer
+                        attribution={getTileAttribution()}
+                        url={getTileUrl()}
+                      />
+                      <MapRecenter center={locatorResult.faultCoords} />
+                      <InitialBoundsFitter bounds={locatorBounds} />
+                      
+                      {/* Draw Spans (Lines) */}
+                      {spans.map(span => {
+                        const fromT = towers.find(t => t.id === span.from);
+                        const toT = towers.find(t => t.id === span.to);
+                        if (!fromT || !toT) return null;
+                        return (
+                          <Polyline key={span.id} positions={[[fromT.lat, fromT.lng], [toT.lat, toT.lng]]} color="#3a4f7c" weight={2} />
+                        );
+                      })}
 
-                    {/* Draw Pre and Post Towers on the Map */}
-                    {preTowerInfo && (
-                      <Marker position={[preTowerInfo.lat, preTowerInfo.lng]} icon={towerIconWithNumber(preTowerInfo.insulatorType, preTowerInfo.num)}>
+                      {/* Draw Pre and Post Towers on the Map */}
+                      {preTowerInfo && (
+                        <Marker position={[preTowerInfo.lat, preTowerInfo.lng]} icon={towerIconWithNumber(preTowerInfo.insulatorType, preTowerInfo.num)}>
+                          <Popup>
+                            <strong>Tower {preTowerInfo.num} (Before Fault)</strong><br/>
+                            Name: {preTowerInfo.name}<br/>
+                            Insulator: {preTowerInfo.insulatorType}
+                          </Popup>
+                        </Marker>
+                      )}
+
+                      {postTowerInfo && (
+                        <Marker position={[postTowerInfo.lat, postTowerInfo.lng]} icon={towerIconWithNumber(postTowerInfo.insulatorType, postTowerInfo.num)}>
+                          <Popup>
+                            <strong>Tower {postTowerInfo.num} (After Fault)</strong><br/>
+                            Name: {postTowerInfo.name}<br/>
+                            Insulator: {postTowerInfo.insulatorType}
+                          </Popup>
+                        </Marker>
+                      )}
+                      
+                      {/* Highlight Fault location */}
+                      <Marker position={[locatorResult.faultCoords.lat, locatorResult.faultCoords.lng]} icon={faultIcon}>
                         <Popup>
-                          <strong>Tower {preTowerInfo.num} (Before Fault)</strong><br/>
-                          Name: {preTowerInfo.name}<br/>
-                          Insulator: {preTowerInfo.insulatorType}
+                          <strong>Estimated Fault Point</strong><br/>
+                          {locatorResult.segmentName}<br/>
+                          +{locatorResult.relativeOffset}m past {locatorResult.from}
                         </Popup>
                       </Marker>
-                    )}
 
-                    {postTowerInfo && (
-                      <Marker position={[postTowerInfo.lat, postTowerInfo.lng]} icon={towerIconWithNumber(postTowerInfo.insulatorType, postTowerInfo.num)}>
-                        <Popup>
-                          <strong>Tower {postTowerInfo.num} (After Fault)</strong><br/>
-                          Name: {postTowerInfo.name}<br/>
-                          Insulator: {postTowerInfo.insulatorType}
-                        </Popup>
-                      </Marker>
-                    )}
-                    
-                    {/* Highlight Fault location */}
-                    <Marker position={[locatorResult.faultCoords.lat, locatorResult.faultCoords.lng]} icon={faultIcon}>
-                      <Popup>
-                        <strong>Estimated Fault Point</strong><br/>
-                        {locatorResult.segmentName}<br/>
-                        +{locatorResult.relativeOffset}m past {locatorResult.from}
-                      </Popup>
-                    </Marker>
+                      {/* Where Am I Button */}
+                      <WhereAmIButton setExternalMarker={setUserGpsLocation} />
 
-                    {/* Where Am I Button */}
-                    <WhereAmIButton setExternalMarker={setUserGpsLocation} />
+                      {/* Reset View Button */}
+                      <ResetViewButton 
+                        bounds={locatorBounds} 
+                        defaultCenter={locatorResult?.faultCoords ? [locatorResult.faultCoords.lat, locatorResult.faultCoords.lng] : [31.0850, 29.8000]} 
+                        defaultZoom={14} 
+                      />
 
-                    {/* Reset View Button */}
-                    <ResetViewButton 
-                      bounds={[
-                        ...(locatorResult?.faultCoords ? [[locatorResult.faultCoords.lat, locatorResult.faultCoords.lng]] : []),
-                        ...(preTowerInfo ? [[preTowerInfo.lat, preTowerInfo.lng]] : []),
-                        ...(postTowerInfo ? [[postTowerInfo.lat, postTowerInfo.lng]] : [])
-                      ]} 
-                      defaultCenter={locatorResult?.faultCoords ? [locatorResult.faultCoords.lat, locatorResult.faultCoords.lng] : [31.0850, 29.8000]} 
-                      defaultZoom={14} 
-                    />
-
-                    {/* User GPS location marker */}
-                    {userGpsLocation && (
-                      <Marker position={[userGpsLocation.lat, userGpsLocation.lng]} icon={userGpsIcon}>
-                        <Popup>
-                          <strong>Your Current Location</strong>
-                        </Popup>
-                      </Marker>
-                    )}
-                  </MapContainer>
-                </div>
-              )}
+                      {/* User GPS location marker */}
+                      {userGpsLocation && (
+                        <Marker position={[userGpsLocation.lat, userGpsLocation.lng]} icon={userGpsIcon}>
+                          <Popup>
+                            <strong>Your Current Location</strong>
+                          </Popup>
+                        </Marker>
+                      )}
+                    </MapContainer>
+                  </div>
+                );
+              })()}
             </div>
           );
         })()}
@@ -1994,12 +2013,12 @@ export default function App() {
                   <div className="hud-visual-track-container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '20px 0', gap: '15px' }}>
                     <div className="hud-tower-endpoint past" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: '70px', textAlign: 'center' }}>
                       <div className="tower-glow-dot" style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: 'var(--secondary)', boxShadow: '0 0 8px var(--secondary)', marginBottom: '6px' }}></div>
-                      <span className="tower-label" style={{ fontSize: '16px', fontWeight: '800', color: '#fff' }}>{relativeInspectionStatus.pastNode.name}</span>
+                      <span className="tower-label" style={{ fontSize: '16px', fontWeight: '800', color: 'var(--text-primary)' }}>{relativeInspectionStatus.pastNode.name}</span>
                       <span className="tower-sublabel" style={{ fontSize: '9px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>LAST PASSED</span>
                     </div>
 
                     <div className="hud-progress-line-wrapper" style={{ flex: 1, position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                      <div className="hud-progress-line-track" style={{ width: '100%', height: '6px', backgroundColor: 'rgba(255, 255, 255, 0.08)', borderRadius: '3px', position: 'relative', margin: '10px 0' }}>
+                      <div className="hud-progress-line-track" style={{ width: '100%', height: '6px', backgroundColor: 'var(--text-muted)', opacity: 0.3, borderRadius: '3px', position: 'relative', margin: '10px 0' }}>
                         <div className="hud-progress-line-fill" style={{ width: `${relativeInspectionStatus.progressOnSpan}%`, height: '100%', background: 'linear-gradient(90deg, var(--secondary), var(--primary))', borderRadius: '3px', transition: 'width 0.3s' }}></div>
                         <div className="hud-progress-line-vehicle" style={{ 
                           position: 'absolute', 
@@ -2027,22 +2046,22 @@ export default function App() {
 
                     <div className="hud-tower-endpoint next" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: '70px', textAlign: 'center' }}>
                       <div className="tower-glow-dot active" style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: 'var(--primary)', boxShadow: '0 0 12px var(--primary)', marginBottom: '6px', animation: 'pulse 1.5s infinite' }}></div>
-                      <span className="tower-label" style={{ fontSize: '16px', fontWeight: '800', color: '#fff' }}>{relativeInspectionStatus.nextNode.name}</span>
+                      <span className="tower-label" style={{ fontSize: '16px', fontWeight: '800', color: 'var(--text-primary)' }}>{relativeInspectionStatus.nextNode.name}</span>
                       <span className="tower-sublabel" style={{ fontSize: '9px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>UPCOMING</span>
                     </div>
                   </div>
 
                   {/* Metrics Grid */}
                   <div className="hud-metrics-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '16px' }}>
-                    <div className="hud-metric-card past" style={{ background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--border-color)', borderLeft: '3px solid var(--secondary)', padding: '10px 12px', borderRadius: '8px' }}>
+                    <div className="hud-metric-card past" style={{ background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-color)', borderLeft: '3px solid var(--secondary)', padding: '10px 12px', borderRadius: '8px' }}>
                       <div className="metric-title" style={{ fontSize: '9px', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>DISTANCE BEHIND</div>
-                      <div className="metric-value" style={{ fontSize: '18px', fontWeight: '700', color: '#fff', margin: '2px 0' }}>{relativeInspectionStatus.distanceToPast} m</div>
+                      <div className="metric-value" style={{ fontSize: '18px', fontWeight: '700', color: 'var(--text-primary)', margin: '2px 0' }}>{relativeInspectionStatus.distanceToPast} m</div>
                       <div className="metric-info" style={{ fontSize: '9px', color: 'var(--text-muted)' }}>{relativeInspectionStatus.pastNode.insulatorType || 'Suspension'} ({relativeInspectionStatus.pastNode.insulatorsCount || 0} units)</div>
                     </div>
 
-                    <div className="hud-metric-card next" style={{ background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--border-color)', borderLeft: '3px solid var(--primary)', padding: '10px 12px', borderRadius: '8px' }}>
+                    <div className="hud-metric-card next" style={{ background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-color)', borderLeft: '3px solid var(--primary)', padding: '10px 12px', borderRadius: '8px' }}>
                       <div className="metric-title" style={{ fontSize: '9px', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>DISTANCE AHEAD</div>
-                      <div className="metric-value" style={{ fontSize: '18px', fontWeight: '700', color: '#fff', margin: '2px 0' }}>{relativeInspectionStatus.distanceToNext} m</div>
+                      <div className="metric-value" style={{ fontSize: '18px', fontWeight: '700', color: 'var(--text-primary)', margin: '2px 0' }}>{relativeInspectionStatus.distanceToNext} m</div>
                       <div className="metric-info" style={{ fontSize: '9px', color: 'var(--text-muted)' }}>{relativeInspectionStatus.nextNode.insulatorType || 'Suspension'} ({relativeInspectionStatus.nextNode.insulatorsCount || 0} units)</div>
                     </div>
                   </div>
@@ -2065,6 +2084,7 @@ export default function App() {
                       url={getTileUrl()}
                     />
                     <MapRecenter center={activeVehiclePos} />
+                    <InitialBoundsFitter bounds={allOhtlCoords} />
                     
                     {/* Map click listener inside Map Container */}
                     {gpsMode === 'mock' && (
@@ -2268,6 +2288,7 @@ export default function App() {
                   url={getTileUrl()}
                 />
                 <MapResizer isExpanded={isHotspotMapExpanded} />
+                <InitialBoundsFitter bounds={hotspotBounds} />
 
                 {/* Plot the ring network */}
                 {spans.map(span => {
