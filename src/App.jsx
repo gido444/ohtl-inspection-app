@@ -1532,7 +1532,7 @@ export default function App() {
               </div>
               
               {/* Leaflet map implementation */}
-              <MapContainer center={[31.0850, 29.8000]} zoom={12} scrollWheelZoom={false}>
+              <MapContainer bounds={allOhtlCoords} scrollWheelZoom={false}>
                 <TileLayer
                   attribution={getTileAttribution()}
                   url={getTileUrl()}
@@ -1759,7 +1759,7 @@ export default function App() {
                           <div className="fault-schematic-plot" style={{
                             marginTop: '15px',
                             padding: '16px',
-                            background: 'rgba(255, 255, 255, 0.03)',
+                            background: 'var(--bg-surface-elevated)',
                             border: '1px solid var(--border-color)',
                             borderRadius: '12px',
                             display: 'flex',
@@ -1796,7 +1796,7 @@ export default function App() {
                                 left: '40px',
                                 right: '40px',
                                 height: '6px',
-                                background: 'rgba(255, 255, 255, 0.08)',
+                                background: 'var(--text-muted)',
                                 borderRadius: '3px',
                                 top: '11px',
                                 zIndex: 1
@@ -1876,7 +1876,14 @@ export default function App() {
 
               {locatorResult?.success && (
                 <div className="card locator-map-card" style={{ padding: 0, overflow: 'hidden' }}>
-                  <MapContainer center={[locatorResult.faultCoords.lat, locatorResult.faultCoords.lng]} zoom={14} scrollWheelZoom={false}>
+                  <MapContainer 
+                    bounds={[
+                      ...(locatorResult?.faultCoords ? [[locatorResult.faultCoords.lat, locatorResult.faultCoords.lng]] : []),
+                      ...(preTowerInfo ? [[preTowerInfo.lat, preTowerInfo.lng]] : []),
+                      ...(postTowerInfo ? [[postTowerInfo.lat, postTowerInfo.lng]] : [])
+                    ]} 
+                    scrollWheelZoom={false}
+                  >
                     <TileLayer
                       attribution={getTileAttribution()}
                       url={getTileUrl()}
@@ -2052,7 +2059,7 @@ export default function App() {
               {/* Map Card */}
               {activeVehiclePos && (
                 <div className="card inspection-map-card" style={{ padding: 0, overflow: 'hidden', position: 'relative' }}>
-                  <MapContainer center={[activeVehiclePos.lat, activeVehiclePos.lng]} zoom={14} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
+                  <MapContainer bounds={allOhtlCoords} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
                     <TileLayer
                       attribution={getTileAttribution()}
                       url={getTileUrl()}
@@ -2255,7 +2262,7 @@ export default function App() {
                 </p>
               )}
 
-              <MapContainer center={[31.0850, 29.8000]} zoom={12} scrollWheelZoom={false}>
+              <MapContainer bounds={hotspotBounds} scrollWheelZoom={false}>
                 <TileLayer
                   attribution={getTileAttribution()}
                   url={getTileUrl()}
@@ -2319,6 +2326,44 @@ export default function App() {
                   </Marker>
                 )}
               </MapContainer>
+            </div>
+
+            {/* Historical Fault Records Table */}
+            <div className="card" style={{ gridColumn: 'span 2' }}>
+              <div className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0, marginBottom: '14px' }}>
+                <ShieldAlert /> Historical Fault Records
+              </div>
+              <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '14px' }}>
+                A list of historically logged faults and environmental stressors on the Ring network.
+              </p>
+              <div className="table-wrapper" style={{ maxHeight: '300px' }}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Fault ID</th>
+                      <th>Line ID</th>
+                      <th>Type</th>
+                      <th>Nearest Tower</th>
+                      <th>Nearest Span</th>
+                      <th>Environmental Cause</th>
+                      <th>Date</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {faultLogs.map(log => (
+                      <tr key={log.id}>
+                        <td><strong style={{ color: 'var(--primary)' }}>{log.id}</strong></td>
+                        <td>{log.lineId}</td>
+                        <td>{log.type}</td>
+                        <td>{log.towerId}</td>
+                        <td>{log.spanId || '-'}</td>
+                        <td>{log.environment}</td>
+                        <td>{new Date(log.timestamp).toLocaleDateString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             <div className="card">
