@@ -79,7 +79,7 @@ body {
 /* Base Layout */
 .app-container {
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
   height: 100vh;
   height: 100dvh;
   max-width: 480px; /* Mobile Viewport constraint for layout fidelity */
@@ -347,6 +347,57 @@ body {
 
 .btn-primary:active {
   transform: translateY(1px);
+}
+
+/* Secondary (outlined/hollow) buttons */
+.btn-secondary {
+  flex: 1;
+  padding: 10px;
+  font-family: var(--font-family);
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 8px;
+  min-width: 140px;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  transition: var(--transition-smooth);
+  
+  /* Default (Dark Mode) styles */
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-color);
+  color: #ffffff;
+}
+
+.btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--primary);
+  color: var(--primary);
+  box-shadow: 0 0 10px var(--primary-glow);
+}
+
+.btn-secondary:active {
+  transform: translateY(1px);
+}
+
+/* Light Theme overrides for buttons */
+:root.light-theme .btn-primary {
+  color: #ffffff;
+}
+
+:root.light-theme .btn-secondary {
+  background: rgba(15, 23, 42, 0.05);
+  border-color: rgba(15, 23, 42, 0.15);
+  color: var(--text-primary);
+}
+
+:root.light-theme .btn-secondary:hover {
+  background: rgba(15, 23, 42, 0.08);
+  border-color: var(--primary);
+  color: var(--primary);
+  box-shadow: 0 0 8px var(--primary-glow);
 }
 
 /* Results panel */

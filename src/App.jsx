@@ -208,6 +208,65 @@ const WhereAmIButton = ({ setExternalMarker }) => {
   );
 };
 
+// Reset View Control component to refit map viewport boundaries
+const ResetViewButton = ({ bounds, defaultCenter, defaultZoom }) => {
+  const map = useMap();
+
+  const handleReset = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (bounds && bounds.length > 0) {
+      try {
+        map.fitBounds(bounds, { padding: [30, 30] });
+      } catch (err) {
+        console.error("Error resetting map bounds:", err);
+        if (defaultCenter) {
+          map.setView(defaultCenter, defaultZoom || 12);
+        }
+      }
+    } else if (defaultCenter) {
+      map.setView(defaultCenter, defaultZoom || 12);
+    }
+  };
+
+  return (
+    <div className="leaflet-bottom leaflet-left" style={{ marginBottom: '15px', marginLeft: '10px', pointerEvents: 'auto' }}>
+      <button 
+        onClick={handleReset}
+        style={{
+          background: 'rgba(20, 20, 20, 0.85)',
+          backdropFilter: 'blur(10px)',
+          border: '1px solid rgba(255, 255, 255, 0.1)',
+          color: '#fff',
+          padding: '8px 12px',
+          borderRadius: '20px',
+          fontSize: '11px',
+          fontWeight: '600',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px',
+          cursor: 'pointer',
+          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
+          transition: 'all 0.2s',
+          zIndex: 1000
+        }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.color = 'var(--primary)';
+          e.currentTarget.style.borderColor = 'rgba(0, 242, 254, 0.4)';
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.color = '#fff';
+          e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+        }}
+      >
+        <Undo size={14} />
+        Reset View
+      </button>
+    </div>
+  );
+};
+
+
 // Distance computation helper
 const getDistance = (lat1, lon1, lat2, lon2) => {
   const R = 6371000; // Earth radius in meters
@@ -256,7 +315,8 @@ export default function App() {
   const [faultLogs, setFaultLogs] = useState(() => loadStored('ohtl_fault_logs', INITIAL_FAULT_LOGS));
   const [appSequences, setAppSequences] = useState(() => loadStored('ohtl_app_sequences', APP_SEQUENCES));
   const [isMapExpanded, setIsMapExpanded] = useState(false);
-  const [mapView, setMapView] = useState(() => localStorage.getItem('ohtl_map_view') || 'dark');
+  const [isHotspotMapExpanded, setIsHotspotMapExpanded] = useState(false);
+  const [mapView, setMapView] = useState(() => localStorage.getItem('ohtl_map_view') || 'satellite');
   const [themeMode, setThemeMode] = useState(() => localStorage.getItem('ohtl_theme_mode') || 'system');
 
   // Shared Global Cloud Database Configuration
@@ -541,6 +601,26 @@ export default function App() {
     const cableSum = cables.reduce((acc, c) => acc + c.length, 0);
     return Math.round((spanSum + cableSum) / 1000 * 100) / 100; // km
   }, [spans, cables]);
+
+  // Computed map bounds for reset view buttons
+  const allOhtlCoords = useMemo(() => {
+    const coords = towers.map(t => [t.lat, t.lng]);
+    Object.values(SUBSTATIONS).forEach(sub => {
+      coords.push([sub.lat, sub.lng]);
+    });
+    return coords;
+  }, [towers]);
+
+  const hotspotBounds = useMemo(() => {
+    const coords = [];
+    faultLogs.forEach(log => {
+      const tower = towers.find(t => t.id === log.towerId);
+      if (tower) {
+        coords.push([tower.lat, tower.lng]);
+      }
+    });
+    return coords.length > 0 ? coords : towers.map(t => [t.lat, t.lng]);
+  }, [faultLogs, towers]);
 
   // Generate coordinate array representing the complete physical sequence of towers in the OHTL network
   const simulationRoute = useMemo(() => {
@@ -1525,6 +1605,9 @@ export default function App() {
                 {/* Where Am I Button */}
                 <WhereAmIButton setExternalMarker={setUserGpsLocation} />
 
+                {/* Reset View Button */}
+                <ResetViewButton bounds={allOhtlCoords} defaultCenter={[31.0850, 29.8000]} defaultZoom={12} />
+
                 {/* User GPS location marker */}
                 {userGpsLocation && (
                   <Marker position={[userGpsLocation.lat, userGpsLocation.lng]} icon={userGpsIcon}>
@@ -1843,6 +1926,17 @@ export default function App() {
                     {/* Where Am I Button */}
                     <WhereAmIButton setExternalMarker={setUserGpsLocation} />
 
+                    {/* Reset View Button */}
+                    <ResetViewButton 
+                      bounds={[
+                        ...(locatorResult?.faultCoords ? [[locatorResult.faultCoords.lat, locatorResult.faultCoords.lng]] : []),
+                        ...(preTowerInfo ? [[preTowerInfo.lat, preTowerInfo.lng]] : []),
+                        ...(postTowerInfo ? [[postTowerInfo.lat, postTowerInfo.lng]] : [])
+                      ]} 
+                      defaultCenter={locatorResult?.faultCoords ? [locatorResult.faultCoords.lat, locatorResult.faultCoords.lng] : [31.0850, 29.8000]} 
+                      defaultZoom={14} 
+                    />
+
                     {/* User GPS location marker */}
                     {userGpsLocation && (
                       <Marker position={[userGpsLocation.lat, userGpsLocation.lng]} icon={userGpsIcon}>
@@ -2027,6 +2121,9 @@ export default function App() {
                     {/* Where Am I Button */}
                     <WhereAmIButton setExternalMarker={setUserGpsLocation} />
 
+                    {/* Reset View Button */}
+                    <ResetViewButton bounds={allOhtlCoords} defaultCenter={activeVehiclePos ? [activeVehiclePos.lat, activeVehiclePos.lng] : [31.0850, 29.8000]} defaultZoom={14} />
+
                     {/* User GPS location marker */}
                     {userGpsLocation && (
                       <Marker position={[userGpsLocation.lat, userGpsLocation.lng]} icon={userGpsIcon}>
@@ -2128,19 +2225,42 @@ export default function App() {
         {/* TABS 4: HEATMAP ANALYSIS */}
         {activeTab === 'heatmap' && (
           <div className="tab-pane hotspots-layout animate-fade">
-            <div className="card">
-              <div className="card-title">
-                <ShieldAlert /> Historical Fault Vulnerability Zones
+            <div className={`card ${isHotspotMapExpanded ? 'expanded-map-card' : ''}`}>
+              <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                <div className="card-title" style={{ margin: 0 }}><ShieldAlert /> Historical Fault Vulnerability Zones</div>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <select 
+                    className="form-select" 
+                    style={{ padding: '4px 8px', fontSize: '11px', width: 'auto', margin: 0 }}
+                    value={mapView}
+                    onChange={e => setMapView(e.target.value)}
+                  >
+                    <option value="dark">Dark Theme</option>
+                    <option value="streets">Streets Map</option>
+                    <option value="satellite">Satellite View</option>
+                  </select>
+                  <button 
+                    className="sub-tab-btn" 
+                    style={{ padding: '4px 8px', margin: 0, display: 'flex', alignItems: 'center', gap: '4px', border: '1px solid var(--border-color)' }}
+                    onClick={() => setIsHotspotMapExpanded(!isHotspotMapExpanded)}
+                  >
+                    {isHotspotMapExpanded ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
+                    {isHotspotMapExpanded ? 'Restore' : 'Expand'}
+                  </button>
+                </div>
               </div>
-              <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '14px' }}>
-                Overlaying past fault density markers highlights environmental risk corridors (e.g. coastal humidity, industrial pollution belts).
-              </p>
+              {!isHotspotMapExpanded && (
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '14px' }}>
+                  Overlaying past fault density markers highlights environmental risk corridors (e.g. coastal humidity, industrial pollution belts).
+                </p>
+              )}
 
               <MapContainer center={[31.0850, 29.8000]} zoom={12} scrollWheelZoom={false}>
                 <TileLayer
                   attribution={getTileAttribution()}
                   url={getTileUrl()}
                 />
+                <MapResizer isExpanded={isHotspotMapExpanded} />
 
                 {/* Plot the ring network */}
                 {spans.map(span => {
@@ -2186,6 +2306,9 @@ export default function App() {
 
                 {/* Where Am I Button */}
                 <WhereAmIButton setExternalMarker={setUserGpsLocation} />
+
+                {/* Reset View Button */}
+                <ResetViewButton bounds={hotspotBounds} defaultCenter={[31.0850, 29.8000]} defaultZoom={12} />
 
                 {/* User GPS location marker */}
                 {userGpsLocation && (
@@ -2659,8 +2782,8 @@ export default function App() {
                       <Upload size={16} /> Backup/Upload Data
                     </button>
                     <button 
-                      className="btn-primary" 
-                      style={{ flex: 1, padding: '10px', fontSize: '13px', borderRadius: '8px', minWidth: '140px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-color)', color: '#fff' }}
+                      className="btn-secondary" 
+                      style={{ flex: 1, padding: '10px', fontSize: '13px', borderRadius: '8px', minWidth: '140px' }}
                       onClick={downloadFromCloud}
                       disabled={syncStatus === 'syncing'}
                     >
