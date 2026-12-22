@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import { 
   ShieldAlert, Activity, Map, Database, Upload, Plus, 
   Trash2, Edit3, Volume2, VolumeX, Navigation, 
-  Zap, Check, MapPin, Download, Save, Undo, Maximize2, Minimize2
+  Zap, Check, MapPin, Download, Save, Undo, Maximize2, Minimize2, Info
 } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, Circle, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
@@ -11,6 +11,7 @@ import 'leaflet/dist/leaflet.css';
 
 import { SUBSTATIONS, CABLES, INITIAL_TOWERS, INITIAL_SPANS, INITIAL_FAULT_LOGS, APP_SEQUENCES } from './utils/mockData';
 import { locateFault } from './utils/faultEngine';
+import AboutTab from './AboutTab';
 // Leaflet default icon fix
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -1435,6 +1436,13 @@ export default function App() {
             <Database />
           </div>
           <span>Database</span>
+        </button>
+
+        <button className={`nav-item ${activeTab === 'about' ? 'active' : ''}`} onClick={() => setActiveTab('about')}>
+          <div className="nav-icon-wrapper">
+            <Info />
+          </div>
+          <span>About Me</span>
         </button>
       </nav>
 
@@ -2861,6 +2869,9 @@ export default function App() {
             )}
           </div>
         )}
+
+        {/* TABS 6: ABOUT ME (SITE METADATA) */}
+        {activeTab === 'about' && <AboutTab />}
 
       </main>
       </div> {/* app-main-wrapper */}
